@@ -5,7 +5,7 @@ import (
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 
-	_ "go-usersvc-demo/docs"
+	// _ "go-usersvc-demo/docs"
 	"go-usersvc-demo/internal/pkg/ratelimit"
 )
 
