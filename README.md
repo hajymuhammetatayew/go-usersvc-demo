@@ -8,6 +8,7 @@ A production-ready user management service built with Go. Supports both REST and
 - gRPC API (Protocol Buffers)
 - PostgreSQL persistence
 - Redis caching for user reads
+- RabbitMQ-based user-created notifications
 - Docker Compose for dev stack orchestration
 - Clean architecture: domain, service, infrastructure, transport
 - Validations using `github.com/go-playground/validator/v10`
@@ -58,6 +59,9 @@ Set optional env vars in `.env`, or rely on defaults from `docker-compose.yml`:
 - `DB_PASSWORD` (default: `postgres`)
 - `DB_NAME` (default: `usersdb`)
 - `REDIS_ADDR` (default: `redis:6379`)
+- `RABBITMQ_URL` (default: `amqp://guest:guest@localhost:5672/`)
+- `RABBITMQ_EXCHANGE` (default: `notifications`)
+- `RABBITMQ_QUEUE` (default: `user_created`)
 - `HTTP_PORT` (default: `8080`)
 - `GRPC_PORT` (default: `50051`)
 

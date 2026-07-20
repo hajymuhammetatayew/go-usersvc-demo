@@ -14,9 +14,10 @@ import (
 )
 
 type UserService struct {
-	repo         domain.UserRepository
-	cache        domain.UserCache
-	emailService domain.EmailService
+	repo                domain.UserRepository
+	cache               domain.UserCache
+	emailService        domain.EmailService
+	notificationService domain.NotificationService
 }
 
 func NewUserService(repo domain.UserRepository, cache domain.UserCache) *UserService {
@@ -25,6 +26,10 @@ func NewUserService(repo domain.UserRepository, cache domain.UserCache) *UserSer
 
 func (s *UserService) SetEmailService(emailService domain.EmailService) {
 	s.emailService = emailService
+}
+
+func (s *UserService) SetNotificationService(notificationService domain.NotificationService) {
+	s.notificationService = notificationService
 }
 
 func (s *UserService) CreateUser(ctx context.Context, input domain.CreateUserInput) (*domain.User, error) {
@@ -53,6 +58,10 @@ func (s *UserService) CreateUser(ctx context.Context, input domain.CreateUserInp
 
 	if s.emailService != nil {
 		_ = s.emailService.SendWelcomeEmail(ctx, created.Email, created.Name)
+	}
+
+	if s.notificationService != nil {
+		_ = s.notificationService.SendUserCreated(ctx, created)
 	}
 
 	return created, nil

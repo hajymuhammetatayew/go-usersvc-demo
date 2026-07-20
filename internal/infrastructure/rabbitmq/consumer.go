@@ -1,0 +1,140 @@
+package rabbitmq
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"go-usersvc-demo/internal/infrastructure/firebase"
+	"go-usersvc-demo/internal/pkg/logger"
+
+	amqp "github.com/rabbitmq/amqp091-go"
+)
+
+type Consumer struct {
+	conn     *amqp.Connection
+	channel  *amqp.Channel
+	queue    string
+	exchange string
+	firebase *firebase.Client
+}
+
+func NewConsumer(url, exchange, queue string) (*Consumer, error) {
+	conn, err := amqp.Dial(url)
+	if err != nil {
+		return nil, fmt.Errorf("dial rabbitmq: %w", err)
+	}
+
+	channel, err := conn.Channel()
+	if err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("open rabbitmq channel: %w", err)
+	}
+
+	if err := channel.ExchangeDeclare(
+		exchange,
+		"topic",
+		true,
+		false,
+		false,
+		false,
+		nil,
+	); err != nil {
+		channel.Close()
+		conn.Close()
+		return nil, fmt.Errorf("declare exchange: %w", err)
+	}
+
+	if _, err := channel.QueueDeclare(
+		queue,
+		true,
+		false,
+		false,
+		false,
+		nil,
+	); err != nil {
+		channel.Close()
+		conn.Close()
+		return nil, fmt.Errorf("declare queue: %w", err)
+	}
+
+	if err := channel.QueueBind(queue, "user.created", exchange, false, nil); err != nil {
+		channel.Close()
+		conn.Close()
+		return nil, fmt.Errorf("bind queue: %w", err)
+	}
+
+	if err := channel.Qos(1, 0, false); err != nil {
+		channel.Close()
+		conn.Close()
+		return nil, fmt.Errorf("set qos: %w", err)
+	}
+
+	return &Consumer{conn: conn, channel: channel, queue: queue, exchange: exchange, firebase: firebase.NewClient()}, nil
+}
+
+func (c *Consumer) Start(ctx context.Context) error {
+	messages, err := c.channel.Consume(
+		c.queue,
+		"",
+		false,
+		false,
+		false,
+		false,
+		nil,
+	)
+	if err != nil {
+		return fmt.Errorf("start consuming: %w", err)
+	}
+
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case msg, ok := <-messages:
+			if !ok {
+				return nil
+			}
+			if err := c.handleMessage(msg); err != nil {
+				logger.Get().Error("rabbitmq message handling failed", "error", err)
+			}
+			if ackErr := msg.Ack(false); ackErr != nil {
+				logger.Get().Error("rabbitmq ack failed", "error", ackErr)
+			}
+		}
+	}
+}
+
+func (c *Consumer) handleMessage(msg amqp.Delivery) error {
+	var payload map[string]any
+	if err := json.Unmarshal(msg.Body, &payload); err != nil {
+		return fmt.Errorf("decode message: %w", err)
+	}
+
+	logger.Get().Info("rabbitmq notification consumed",
+		"event", payload["event"],
+		"user_id", payload["user_id"],
+		"email", payload["email"],
+	)
+
+	if c.firebase != nil {
+		if err := c.firebase.Send(context.Background(), payload); err != nil {
+			logger.Get().Warn("firebase push failed", "error", err)
+		}
+	}
+
+	return nil
+}
+
+func (c *Consumer) Close() error {
+	var err error
+	if c.channel != nil {
+		err = c.channel.Close()
+	}
+	if c.conn != nil {
+		if closeErr := c.conn.Close(); closeErr != nil && err == nil {
+			err = closeErr
+		}
+	}
+	return err
+}

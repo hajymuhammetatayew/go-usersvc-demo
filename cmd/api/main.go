@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"time"
@@ -8,6 +9,7 @@ import (
 	"go-usersvc-demo/internal/auth"
 	"go-usersvc-demo/internal/config"
 	"go-usersvc-demo/internal/infrastructure/postgres"
+	"go-usersvc-demo/internal/infrastructure/rabbitmq"
 	infraredis "go-usersvc-demo/internal/infrastructure/redis"
 	"go-usersvc-demo/internal/pkg/ratelimit"
 	"go-usersvc-demo/internal/service"
@@ -42,6 +44,28 @@ func main() {
 
 	emailProvider := service.NewMockEmailProvider()
 	emailSvc := service.NewEmailService(emailProvider)
+
+	rabbitProducer, err := rabbitmq.NewProducer(cfg.RabbitMQ.URL, cfg.RabbitMQ.Exchange, cfg.RabbitMQ.Queue)
+	if err != nil {
+		log.Printf("rabbitmq unavailable, continuing without notifications: %v", err)
+	} else {
+		defer rabbitProducer.Close()
+	}
+
+	rabbitConsumer, err := rabbitmq.NewConsumer(cfg.RabbitMQ.URL, cfg.RabbitMQ.Exchange, cfg.RabbitMQ.Queue)
+	if err != nil {
+		log.Printf("rabbitmq consumer unavailable: %v", err)
+	} else {
+		go func() {
+			if err := rabbitConsumer.Start(context.Background()); err != nil {
+				log.Printf("rabbitmq consumer stopped: %v", err)
+			}
+		}()
+		defer rabbitConsumer.Close()
+	}
+
+	notificationSvc := service.NewNotificationService(rabbitProducer)
+	userSvc.SetNotificationService(notificationSvc)
 
 	tokenManager := auth.NewManager(
 		cfg.Auth.Secret,

@@ -12,6 +12,7 @@ type Config struct {
 	Server   ServerConfig
 	Database DatabaseConfig
 	Redis    RedisConfig
+	RabbitMQ RabbitMQConfig
 	Auth     AuthConfig
 	AppEnv   string
 }
@@ -40,6 +41,12 @@ type RedisConfig struct {
 	Addr     string
 	Password string
 	DB       int
+}
+
+type RabbitMQConfig struct {
+	URL      string
+	Exchange string
+	Queue    string
 }
 
 func (d DatabaseConfig) DSN() string {
@@ -82,6 +89,11 @@ func Load() (*Config, error) {
 			Addr:     getEnv("REDIS_ADDR", "localhost:6379"),
 			Password: getEnv("REDIS_PASSWORD", ""),
 			DB:       redisDB,
+		},
+		RabbitMQ: RabbitMQConfig{
+			URL:      getEnv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/"),
+			Exchange: getEnv("RABBITMQ_EXCHANGE", "notifications"),
+			Queue:    getEnv("RABBITMQ_QUEUE", "user_created"),
 		},
 		Auth: AuthConfig{
 			Secret:          authSecret,

@@ -15,6 +15,7 @@ import (
 	"go-usersvc-demo/internal/config"
 	"go-usersvc-demo/internal/infrastructure/postgres"
 	infraredis "go-usersvc-demo/internal/infrastructure/redis"
+	"go-usersvc-demo/internal/infrastructure/rabbitmq"
 	"go-usersvc-demo/internal/pkg/logger"
 	"go-usersvc-demo/internal/pkg/ratelimit"
 	"go-usersvc-demo/internal/service"
@@ -88,6 +89,16 @@ func main() {
 
 	emailProvider := service.NewMockEmailProvider()
 	emailSvc := service.NewEmailService(emailProvider)
+
+	rabbitProducer, err := rabbitmq.NewProducer(cfg.RabbitMQ.URL, cfg.RabbitMQ.Exchange, cfg.RabbitMQ.Queue)
+	if err != nil {
+		log.Warn("rabbitmq unavailable, continuing without notifications", "error", err)
+	} else {
+		defer rabbitProducer.Close()
+	}
+
+	notificationSvc := service.NewNotificationService(rabbitProducer)
+	userSvc.SetNotificationService(notificationSvc)
 
 	tokenManager := auth.NewManager(
 		cfg.Auth.Secret,

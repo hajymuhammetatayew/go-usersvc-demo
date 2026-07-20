@@ -55,3 +55,7 @@ type UserCache interface {
 type EmailService interface {
 	SendWelcomeEmail(ctx context.Context, email string, name string) error
 }
+
+type NotificationService interface {
+	SendUserCreated(ctx context.Context, user *User) error
+}

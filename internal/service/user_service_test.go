@@ -13,6 +13,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type stubNotificationService struct {
+	called bool
+	user   *domain.User
+}
+
+func (s *stubNotificationService) SendUserCreated(ctx context.Context, user *domain.User) error {
+	s.called = true
+	s.user = user
+	return nil
+}
+
 func newSvc(t *testing.T) (*service.UserService, *mocks.UserRepository, *mocks.UserCache) {
 	repo := mocks.NewUserRepository(t)
 	cache := mocks.NewUserCache(t)
@@ -153,6 +164,24 @@ func TestCreateUser_WithEmailService(t *testing.T) {
 
 	_, err := svc.CreateUser(context.Background(), input)
 	require.NoError(t, err)
+}
+
+func TestCreateUser_WithNotificationService(t *testing.T) {
+	svc, repo, cache := newSvc(t)
+	notifier := &stubNotificationService{}
+	svc.SetNotificationService(notifier)
+
+	input := domain.CreateUserInput{Name: "Notify Test", Email: "notify@example.com", Password: "pass123"}
+	created := &domain.User{ID: 2, Name: input.Name, Email: input.Email}
+
+	repo.EXPECT().GetByEmail(mock.Anything, input.Email).Return(nil, errors.New("not found"))
+	repo.EXPECT().Create(mock.Anything, mock.Anything).Return(created, nil)
+	cache.EXPECT().Set(mock.Anything, created).Return(nil)
+
+	_, err := svc.CreateUser(context.Background(), input)
+	require.NoError(t, err)
+	require.True(t, notifier.called)
+	require.Equal(t, created.Email, notifier.user.Email)
 }
 
 // --- Repository Error Tests ---
