@@ -81,7 +81,7 @@ func Load() (*Config, error) {
 			Host:     getEnv("DB_HOST", "localhost"),
 			Port:     getEnv("DB_PORT", "5432"),
 			User:     getEnv("DB_USER", "postgres"),
-			Password: getEnv("DB_PASSWORD", "secret"),
+			Password: getEnv("DB_PASSWORD", "123456"),
 			Name:     getEnv("DB_NAME", "usersdb"),
 			SSLMode:  getEnv("DB_SSLMODE", "disable"),
 		},

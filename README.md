@@ -1,186 +1,196 @@
-# Go User Service Demo
+[![GitHub Workflow Status (branch)](https://img.shields.io/github/actions/workflow/status/golang-migrate/migrate/ci.yaml?branch=master)](https://github.com/golang-migrate/migrate/actions/workflows/ci.yaml?query=branch%3Amaster)
+[![GoDoc](https://pkg.go.dev/badge/github.com/golang-migrate/migrate)](https://pkg.go.dev/github.com/golang-migrate/migrate/v4)
+[![Coverage Status](https://img.shields.io/coveralls/github/golang-migrate/migrate/master.svg)](https://coveralls.io/github/golang-migrate/migrate?branch=master)
+[![packagecloud.io](https://img.shields.io/badge/deb-packagecloud.io-844fec.svg)](https://packagecloud.io/golang-migrate/migrate?filter=debs)
+[![Docker Pulls](https://img.shields.io/docker/pulls/migrate/migrate.svg)](https://hub.docker.com/r/migrate/migrate/)
+![Supported Go Versions](https://img.shields.io/badge/Go-1.21%2C%201.22-lightgrey.svg)
+[![GitHub Release](https://img.shields.io/github/release/golang-migrate/migrate.svg)](https://github.com/golang-migrate/migrate/releases)
+[![Go Report Card](https://goreportcard.com/badge/github.com/golang-migrate/migrate/v4)](https://goreportcard.com/report/github.com/golang-migrate/migrate/v4)
 
-A production-ready user management service built with Go. Supports both REST and gRPC with PostgreSQL persistence, Redis caching, and Docker Compose for containerized deployment.
+# migrate
 
-## 🚀 Features
+__Database migrations written in Go. Use as [CLI](#cli-usage) or import as [library](#use-in-your-go-project).__
 
-- REST API (HTTP)
-- gRPC API (Protocol Buffers)
-- PostgreSQL persistence
-- Redis caching for user reads
-- RabbitMQ-based user-created notifications
-- Docker Compose for dev stack orchestration
-- Clean architecture: domain, service, infrastructure, transport
-- Validations using `github.com/go-playground/validator/v10`
-- Consistent error handling and API responses
-- Mock generation with `mockery` and assertions with `testify`
+* Migrate reads migrations from [sources](#migration-sources)
+   and applies them in correct order to a [database](#databases).
+* Drivers are "dumb", migrate glues everything together and makes sure the logic is bulletproof.
+   (Keeps the drivers lightweight, too.)
+* Database drivers don't assume things or try to correct user input. When in doubt, fail.
 
-## 🧩 Prerequisites
+Forked from [mattes/migrate](https://github.com/mattes/migrate)
 
-- Go 1.25.0
-- Docker
-- Docker Compose
+## Databases
 
-## 📁 Project Structure
+Database drivers run migrations. [Add a new database?](database/driver.go)
 
-```
-go-usersvc-demo/
-├── cmd/
-│   ├── api/          # REST API entrypoint
-│   ├── grpc/         # gRPC API entrypoint
-│   └── server/       # shared initialization
-├── internal/
-│   ├── config/       # environment + config parsing
-│   ├── domain/       # entity definitions
-│   ├── infrastructure/
-│   │   ├── postgres/ # Postgres repository
-│   │   └── redis/    # Redis cache layer
-│   ├── service/      # business logic
-│   └── transport/    # HTTP and gRPC handlers
-├── pkg/              # generated protobufs + shared types
-│   └── pb/
-├── proto/            # .proto definitions
-├── migrations/       # DB migration files
-├── docker-compose.yml
-├── Dockerfile
-├── go.mod
-└── README.md
-```
+* [PostgreSQL](database/postgres)
+* [PGX v4](database/pgx)
+* [PGX v5](database/pgx/v5)
+* [Redshift](database/redshift)
+* [Ql](database/ql)
+* [Cassandra / ScyllaDB](database/cassandra)
+* [SQLite](database/sqlite)
+* [SQLite3](database/sqlite3) ([todo #165](https://github.com/mattes/migrate/issues/165))
+* [SQLCipher](database/sqlcipher)
+* [MySQL / MariaDB](database/mysql)
+* [Neo4j](database/neo4j)
+* [MongoDB](database/mongodb)
+* [CrateDB](database/crate) ([todo #170](https://github.com/mattes/migrate/issues/170))
+* [Shell](database/shell) ([todo #171](https://github.com/mattes/migrate/issues/171))
+* [Google Cloud Spanner](database/spanner)
+* [CockroachDB](database/cockroachdb)
+* [YugabyteDB](database/yugabytedb)
+* [ClickHouse](database/clickhouse)
+* [Firebird](database/firebird)
+* [MS SQL Server](database/sqlserver)
+* [rqlite](database/rqlite)
 
-## 🏁 Getting Started
+### Database URLs
 
-### 1) Environment config
+Database connection strings are specified via URLs. The URL format is driver dependent but generally has the form: `dbdriver://username:password@host:port/dbname?param1=true&param2=false`
 
-Set optional env vars in `.env`, or rely on defaults from `docker-compose.yml`:
+Any [reserved URL characters](https://en.wikipedia.org/wiki/Percent-encoding#Percent-encoding_reserved_characters) need to be escaped. Note, the `%` character also [needs to be escaped](https://en.wikipedia.org/wiki/Percent-encoding#Percent-encoding_the_percent_character)
 
-- `DB_HOST` (default: `db`)
-- `DB_PORT` (default: `5432`)
-- `DB_USER` (default: `postgres`)
-- `DB_PASSWORD` (default: `postgres`)
-- `DB_NAME` (default: `usersdb`)
-- `REDIS_ADDR` (default: `redis:6379`)
-- `RABBITMQ_URL` (default: `amqp://guest:guest@localhost:5672/`)
-- `RABBITMQ_EXCHANGE` (default: `notifications`)
-- `RABBITMQ_QUEUE` (default: `user_created`)
-- `HTTP_PORT` (default: `8080`)
-- `GRPC_PORT` (default: `50051`)
+Explicitly, the following characters need to be escaped:
+`!`, `#`, `$`, `%`, `&`, `'`, `(`, `)`, `*`, `+`, `,`, `/`, `:`, `;`, `=`, `?`, `@`, `[`, `]`
 
-### 2) Start dependencies
+It's easiest to always run the URL parts of your DB connection URL (e.g. username, password, etc) through an URL encoder. See the example Python snippets below:
 
 ```bash
-docker-compose up -d
+$ python3 -c 'import urllib.parse; print(urllib.parse.quote(input("String to encode: "), ""))'
+String to encode: FAKEpassword!#$%&'()*+,/:;=?@[]
+FAKEpassword%21%23%24%25%26%27%28%29%2A%2B%2C%2F%3A%3B%3D%3F%40%5B%5D
+$ python2 -c 'import urllib; print urllib.quote(raw_input("String to encode: "), "")'
+String to encode: FAKEpassword!#$%&'()*+,/:;=?@[]
+FAKEpassword%21%23%24%25%26%27%28%29%2A%2B%2C%2F%3A%3B%3D%3F%40%5B%5D
+$
 ```
 
-Wait for the database and redis to be ready.
+## Migration Sources
 
-### 3) (Optional) Apply migrations manually
+Source drivers read migrations from local or remote sources. [Add a new source?](source/driver.go)
+
+* [Filesystem](source/file) - read from filesystem
+* [io/fs](source/iofs) - read from a Go [io/fs](https://pkg.go.dev/io/fs#FS)
+* [Go-Bindata](source/go_bindata) - read from embedded binary data ([jteeuwen/go-bindata](https://github.com/jteeuwen/go-bindata))
+* [pkger](source/pkger) - read from embedded binary data ([markbates/pkger](https://github.com/markbates/pkger))
+* [GitHub](source/github) - read from remote GitHub repositories
+* [GitHub Enterprise](source/github_ee) - read from remote GitHub Enterprise repositories
+* [Bitbucket](source/bitbucket) - read from remote Bitbucket repositories
+* [Gitlab](source/gitlab) - read from remote Gitlab repositories
+* [AWS S3](source/aws_s3) - read from Amazon Web Services S3
+* [Google Cloud Storage](source/google_cloud_storage) - read from Google Cloud Platform Storage
+
+## CLI usage
+
+* Simple wrapper around this library.
+* Handles ctrl+c (SIGINT) gracefully.
+* No config search paths, no config files, no magic ENV var injections.
+
+__[CLI Documentation](cmd/migrate)__
+
+### Basic usage
 
 ```bash
-go run github.com/golang-migrate/migrate/v4/cmd/migrate \
-  -path migrations -database "postgres://postgres:postgres@localhost:5432/usersdb?sslmode=disable" up
+$ migrate -source file://path/to/migrations -database postgres://localhost:5432/database up 2
 ```
 
-### 4) Install Go modules
+### Docker usage
 
 ```bash
-go mod tidy
+$ docker run -v {{ migration dir }}:/migrations --network host migrate/migrate
+    -path=/migrations/ -database postgres://localhost:5432/database up 2
 ```
 
-### 5) Run REST server
+## Use in your Go project
 
-```bash
-go run cmd/api/main.go
-```
+* API is stable and frozen for this release (v3 & v4).
+* Uses [Go modules](https://golang.org/cmd/go/#hdr-Modules__module_versions__and_more) to manage dependencies.
+* To help prevent database corruptions, it supports graceful stops via `GracefulStop chan bool`.
+* Bring your own logger.
+* Uses `io.Reader` streams internally for low memory overhead.
+* Thread-safe and no goroutine leaks.
 
-### 6) Run gRPC server
+__[Go Documentation](https://pkg.go.dev/github.com/golang-migrate/migrate/v4)__
 
-```bash
-go run cmd/grpc/main.go
-```
+```go
+import (
+    "github.com/golang-migrate/migrate/v4"
+    _ "github.com/golang-migrate/migrate/v4/database/postgres"
+    _ "github.com/golang-migrate/migrate/v4/source/github"
+)
 
-## 🛠️ API Reference
-
-### REST
-
-- `POST /users` - create user
-- `GET /users/:id` - get user by ID
-- `GET /users?page=<n>&limit=<n>` - list users
-- `PUT /users/:id` - update user
-- `DELETE /users/:id` - delete user
-
-Example create payload:
-
-```json
-{
-  "name": "Jane Doe",
-  "email": "jane@example.com",
-  "password": "secret123"
+func main() {
+    m, err := migrate.New(
+        "github://mattes:personal-access-token@mattes/migrate_test",
+        "postgres://localhost:5432/database?sslmode=enable")
+    m.Steps(2)
 }
 ```
 
-Example response:
+Want to use an existing database client?
 
-```json
-{
-  "id": "1",
-  "name": "Jane Doe",
-  "email": "jane@example.com",
-  "created_at": "2026-03-31T12:00:00Z",
-  "updated_at": "2026-03-31T12:00:00Z"
+```go
+import (
+    "database/sql"
+    _ "github.com/lib/pq"
+    "github.com/golang-migrate/migrate/v4"
+    "github.com/golang-migrate/migrate/v4/database/postgres"
+    _ "github.com/golang-migrate/migrate/v4/source/file"
+)
+
+func main() {
+    db, err := sql.Open("postgres", "postgres://localhost:5432/database?sslmode=enable")
+    driver, err := postgres.WithInstance(db, &postgres.Config{})
+    m, err := migrate.NewWithDatabaseInstance(
+        "file:///migrations",
+        "postgres", driver)
+    m.Up() // or m.Step(2) if you want to explicitly set the number of migrations to run
 }
 ```
 
-### gRPC
+## Getting started
 
-Generated protobufs (in `pkg/pb`):
+Go to [getting started](GETTING_STARTED.md)
 
-- `CreateUser`, `GetUserByID`, `ListUsers`, `UpdateUser`, `DeleteUser`
+## Tutorials
 
-Protofile is at `proto/user.proto`.
+* [CockroachDB](database/cockroachdb/TUTORIAL.md)
+* [PostgreSQL](database/postgres/TUTORIAL.md)
 
-## 🧪 Testing
+(more tutorials to come)
 
-The project uses `github.com/stretchr/testify` for assertions and `mockery` for interface mock generation.
+## Migration files
 
-To generate or update mocks (requires [mockery](https://vektra.github.io/mockery/latest/)):
-
-```bash
-make mock
-```
-
-To run unit tests, you can use the built-in `Makefile` targets:
+Each migration has an up and down migration. [Why?](FAQ.md#why-two-separate-files-up-and-down-for-a-migration)
 
 ```bash
-make test
-# or for unit tests only
-make test-unit
+1481574547_create_users_table.up.sql
+1481574547_create_users_table.down.sql
 ```
 
-## 🪄 Build
+[Best practices: How to write migrations.](MIGRATIONS.md)
 
-Docker image build:
+## Coming from another db migration tool?
 
-```bash
-docker build -t go-usersvc-demo .
-```
+Check out [migradaptor](https://github.com/musinit/migradaptor/).
+*Note: migradaptor is not affiliated or supported by this project*
 
-## 🛑 Stop and clean
+## Versions
 
-```bash
-docker-compose down
-```
+Version | Supported? | Import | Notes
+--------|------------|--------|------
+**master** | :white_check_mark: | `import "github.com/golang-migrate/migrate/v4"` | New features and bug fixes arrive here first |
+**v4** | :white_check_mark: | `import "github.com/golang-migrate/migrate/v4"` | Used for stable releases |
+**v3** | :x: | `import "github.com/golang-migrate/migrate"` (with package manager) or `import "gopkg.in/golang-migrate/migrate.v3"` (not recommended) | **DO NOT USE** - No longer supported |
 
-With volumes:
+## Development and Contributing
 
-```bash
-docker-compose down -v
-```
+Yes, please! [`Makefile`](Makefile) is your friend,
+read the [development guide](CONTRIBUTING.md).
 
-## 📦 Feedback
+Also have a look at the [FAQ](FAQ.md).
 
-If you want CLI scripts (`make`, additional integration tests, auth), open a GitHub issue or PR.
+---
 
-## 📜 License
-
-MIT License
-
+Looking for alternatives? [https://awesome-go.com/#database](https://awesome-go.com/#database).

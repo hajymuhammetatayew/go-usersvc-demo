@@ -14,14 +14,16 @@ import (
 	"go-usersvc-demo/internal/auth"
 	"go-usersvc-demo/internal/config"
 	"go-usersvc-demo/internal/infrastructure/postgres"
-	infraredis "go-usersvc-demo/internal/infrastructure/redis"
 	"go-usersvc-demo/internal/infrastructure/rabbitmq"
+	infraredis "go-usersvc-demo/internal/infrastructure/redis"
 	"go-usersvc-demo/internal/pkg/logger"
 	"go-usersvc-demo/internal/pkg/ratelimit"
 	"go-usersvc-demo/internal/service"
 	transportgrpc "go-usersvc-demo/internal/transport/grpc"
 	transporthttp "go-usersvc-demo/internal/transport/http"
 	"go-usersvc-demo/pkg/pb"
+
+	_ "go-usersvc-demo/docs"
 
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc"

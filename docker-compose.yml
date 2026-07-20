@@ -4,18 +4,20 @@ services:
     container_name: usersvc-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-123456}
+      POSTGRES_DB: ${DB_NAME:-usersdb}
+      POSTGRES_HOST_AUTH_METHOD: trust
     ports:
-      - "5435:5432"
+      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U ${DB_USER}" ]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
       interval: 5s
       timeout: 5s
       retries: 5
+
 
   redis:
     image: redis:7-alpine
@@ -26,10 +28,11 @@ services:
     volumes:
       - redis_data:/data
     healthcheck:
-      test: [ "CMD", "redis-cli", "ping" ]
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 5
+
 
   rabbitmq:
     image: rabbitmq:3-management
@@ -39,10 +42,11 @@ services:
       - "5672:5672"
       - "15672:15672"
     healthcheck:
-      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
       timeout: 5s
       retries: 5
+
 
   migrate:
     image: migrate/migrate
@@ -52,43 +56,56 @@ services:
         condition: service_healthy
     volumes:
       - ./migrations:/migrations
-    command: >
-      -path=/migrations -database=postgres://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}?sslmode=disable -verbose up
-    restart: on-failure
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        /migrate -path=/migrations -database=postgres://postgres:123456@db:5432/usersdb?sslmode=disable -verbose up
+
 
   usersvc:
     build: .
     container_name: usersvc-server
     restart: unless-stopped
+
     depends_on:
       db:
         condition: service_healthy
+
       redis:
         condition: service_healthy
+
       rabbitmq:
         condition: service_healthy
+
       migrate:
         condition: service_completed_successfully
+
     ports:
       - "8080:8080"
       - "50051:50051"
+
     environment:
       SERVER_PORT: 8080
       GRPC_PORT: 50051
-      DB_HOST: localhost
+
+      DB_HOST: db
       DB_PORT: 5432
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
-      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-123456}
+      DB_NAME: ${DB_NAME:-usersdb}
       DB_SSLMODE: disable
+
       REDIS_ADDR: redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       REDIS_DB: 0
+
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
       RABBITMQ_EXCHANGE: notifications
       RABBITMQ_QUEUE: user_created
+
     env_file:
       - .env
+
 
 volumes:
   postgres_data:
