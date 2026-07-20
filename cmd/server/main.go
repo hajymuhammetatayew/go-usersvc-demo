@@ -23,8 +23,6 @@ import (
 	transporthttp "go-usersvc-demo/internal/transport/http"
 	"go-usersvc-demo/pkg/pb"
 
-	_ "go-usersvc-demo/docs"
-
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
