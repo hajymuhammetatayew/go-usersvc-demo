@@ -4,6 +4,7 @@
 /vendor/
 
 # Docker
+.env
 *.env
 
 # OS & editor files

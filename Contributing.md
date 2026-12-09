@@ -225,6 +225,28 @@ Rules:
 - List `.git`, `.env` and local build output in `.dockerignore`.
 - Use `compose.yaml` for local development, with a database health check.
 
+### Local Compose setup
+
+Create the required local environment file and replace the fake database values before starting the stack:
+
+```sh
+cp .env.example .env
+# Edit .env and replace DB_USER, DB_PASSWORD and DB_NAME.
+# A URI-safe password can be generated with: openssl rand -hex 24
+docker compose up -d
+```
+
+Compose requires `DB_USER`, `DB_PASSWORD` and `DB_NAME`; it does not provide database credential defaults. Do not commit `.env`.
+
+PostgreSQL applies `DB_PASSWORD` only when it first initializes its data directory. If an existing local `postgres_data` volume was initialized with different credentials, back up any local data you need, then run this one-time reset before starting the stack again:
+
+```sh
+docker compose down -v
+docker compose up -d
+```
+
+`docker compose down -v` deletes the local PostgreSQL and Redis volumes, including their data.
+
 ## 16. Naming conventions
 
 Names must let anyone find a file by keyword.

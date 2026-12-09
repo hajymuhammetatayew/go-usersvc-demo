@@ -4,16 +4,15 @@ services:
     container_name: usersvc-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-123456}
-      POSTGRES_DB: ${DB_NAME:-usersdb}
-      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_USER: ${DB_USER:?set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      POSTGRES_DB: ${DB_NAME:?set DB_NAME in .env}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:?set DB_USER in .env} -d ${DB_NAME:?set DB_NAME in .env}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -59,7 +58,7 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        /migrate -path=/migrations -database=postgres://postgres:123456@db:5432/usersdb?sslmode=disable -verbose up
+        /migrate -path=/migrations -database=postgres://${DB_USER:?set DB_USER in .env}:${DB_PASSWORD:?set DB_PASSWORD in .env}@db:5432/${DB_NAME:?set DB_NAME in .env}?sslmode=disable -verbose up
 
 
   usersvc:
@@ -90,9 +89,9 @@ services:
 
       DB_HOST: db
       DB_PORT: 5432
-      DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-123456}
-      DB_NAME: ${DB_NAME:-usersdb}
+      DB_USER: ${DB_USER:?set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      DB_NAME: ${DB_NAME:?set DB_NAME in .env}
       DB_SSLMODE: disable
 
       REDIS_ADDR: redis:6379
