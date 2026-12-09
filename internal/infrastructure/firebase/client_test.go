@@ -15,7 +15,7 @@ func TestBuildMessage_UsesTopicWhenConfigured(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "users", message.Topic)
 	require.Empty(t, message.To)
-	require.Equal(t, "Yeni kullanıcı oluşturuldu", message.Notification.Title)
+	require.Equal(t, "New user created!", message.Notification.Title)
 	require.Equal(t, "jane@example.com", message.Notification.Body)
 }
 
@@ -54,8 +54,8 @@ func TestBuildMessage_UsesFallbackEmailWhenMissingOrEmpty(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			message, err := (&Client{}).buildMessage(tt.payload)
 			require.NoError(t, err)
-			require.Equal(t, "yeni kullanıcı", message.Notification.Body)
-			require.Equal(t, "yeni kullanıcı", message.Data["email"])
+			require.Equal(t, "New User", message.Notification.Body)
+			require.Equal(t, "New User", message.Data["email"])
 		})
 	}
 }

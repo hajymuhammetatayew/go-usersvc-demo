@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"strconv"
 	"testing"
 
 	"go-usersvc-demo/internal/domain"
@@ -153,8 +154,8 @@ func TestPostgresUserRepo_Integration(t *testing.T) {
 	t.Run("List_Success", func(t *testing.T) {
 		for i := 0; i < 3; i++ {
 			user := &domain.User{
-				Name:     "List User " + string(rune(i)),
-				Email:    "list" + string(rune(i)) + "@example.com",
+				Name:     "List User " + strconv.Itoa(i),
+				Email:    "list" + strconv.Itoa(i) + "@example.com",
 				Password: "hashed_password",
 			}
 			if _, err := repo.Create(ctx, user); err != nil {
