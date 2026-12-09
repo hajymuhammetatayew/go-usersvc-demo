@@ -18,7 +18,7 @@ type AppError struct {
 	Code    ErrorCode
 	Message string
 	Details string
-	Err     error 
+	Err     error
 }
 
 func (e *AppError) Error() string {

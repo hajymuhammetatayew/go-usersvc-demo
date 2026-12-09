@@ -16,9 +16,9 @@ import (
 var validate = validator.New()
 
 type Handler struct {
-	svc          *service.UserService
-	authSvc      *service.AuthService
-	emailSvc     *service.EmailService
+	svc      *service.UserService
+	authSvc  *service.AuthService
+	emailSvc *service.EmailService
 }
 
 func NewHandler(svc *service.UserService, authSvc *service.AuthService, emailSvc *service.EmailService) *Handler {
@@ -40,8 +40,8 @@ type tokenResponse struct {
 }
 
 type sendEmailRequest struct {
-	To       string `json:"to" validate:"required,email"`
-	Template string `json:"template" validate:"required,oneof=welcome reset verification"`
+	To       string            `json:"to" validate:"required,email"`
+	Template string            `json:"template" validate:"required,oneof=welcome reset verification"`
 	Data     map[string]string `json:"data" validate:"required"`
 }
 
