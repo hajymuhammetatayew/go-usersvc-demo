@@ -90,7 +90,7 @@ docs/                     # Generated Swagger documentation
 
 ## Run locally
 
-For the full stack, you need Docker with the Compose plugin. Go 1.25 and [Just](https://github.com/casey/just) are needed for local development commands. The Justfile's lint and Go test/build recipes also generate Swagger docs using `swag`.
+For the full stack, you need Docker with the Compose plugin. Go 1.27.4 and [Just](https://github.com/casey/just) are needed for local development commands. The Justfile's lint and Go test/build recipes also generate Swagger docs using `swag`.
 
 Create your local environment file and replace the fake database credentials and authentication secret before starting the stack:
 

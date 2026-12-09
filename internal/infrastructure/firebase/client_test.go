@@ -29,3 +29,33 @@ func TestBuildMessage_UsesDefaultTopicWhenNotConfigured(t *testing.T) {
 	require.Equal(t, "/topics/default", message.To)
 	require.Empty(t, message.Topic)
 }
+
+func TestBuildMessage_UsesFallbackEmailWhenMissingOrEmpty(t *testing.T) {
+	tests := []struct {
+		name    string
+		payload map[string]any
+	}{
+		{
+			name: "missing email",
+			payload: map[string]any{
+				"event": "user.created",
+			},
+		},
+		{
+			name: "empty email",
+			payload: map[string]any{
+				"event": "user.created",
+				"email": "",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			message, err := (&Client{}).buildMessage(tt.payload)
+			require.NoError(t, err)
+			require.Equal(t, "yeni kullanıcı", message.Notification.Body)
+			require.Equal(t, "yeni kullanıcı", message.Data["email"])
+		})
+	}
+}

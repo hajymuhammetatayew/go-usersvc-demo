@@ -2,6 +2,7 @@ package firebase
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -73,13 +74,11 @@ func (c *Client) Send(ctx context.Context, payload map[string]any) error {
 
 func (c *Client) buildMessage(payload map[string]any) (Message, error) {
 	email, _ := payload["email"].(string)
-	if email == "" {
-		email = "yeni kullanıcı"
-	}
+	email = cmp.Or(email, "New User")
 
 	message := Message{
 		Notification: Notification{
-			Title: "Yeni kullanıcı oluşturuldu",
+			Title: "New user created!",
 			Body:  email,
 		},
 		Data: map[string]string{
