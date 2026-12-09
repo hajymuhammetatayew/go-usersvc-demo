@@ -33,31 +33,25 @@ func NewAuthMiddleware(tokenManager *auth.Manager) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
-			log.Printf("[AUTH] Missing Authorization header")
-			c.AbortWithStatusJSON(401, gin.H{"error": "Unauthorized - missing token"})
+			log.Printf("[AUTH] authentication failed: missing header")
+			c.AbortWithStatusJSON(401, gin.H{"error": "unauthorized"})
 			return
 		}
 
-		token := authHeader
-
-		token = strings.TrimPrefix(authHeader, "Bearer ")
-
-		if token == "" {
-			log.Printf("[AUTH] Empty token")
-			c.AbortWithStatusJSON(401, gin.H{"error": "Unauthorized - empty token"})
+		parts := strings.Fields(authHeader)
+		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+			log.Printf("[AUTH] authentication failed: malformed header")
+			c.AbortWithStatusJSON(401, gin.H{"error": "unauthorized"})
 			return
 		}
 
-		log.Printf("[AUTH] Validating token: %s", token[:min(len(token), 30)]+"...")
-
-		userID, err := tokenManager.ValidateAccessToken(token)
+		userID, err := tokenManager.ValidateAccessToken(parts[1])
 		if err != nil {
-			log.Printf("[AUTH] Token validation failed: %v", err)
-			c.AbortWithStatusJSON(401, gin.H{"error": fmt.Sprintf("Unauthorized - %s", err.Error())})
+			log.Printf("[AUTH] authentication failed: invalid token")
+			c.AbortWithStatusJSON(401, gin.H{"error": "unauthorized"})
 			return
 		}
 
-		log.Printf("[AUTH] Token validated for userID: %d", userID)
 		ctx := ContextWithUserID(c.Request.Context(), userID)
 		c.Request = c.Request.WithContext(ctx)
 		c.Next()
