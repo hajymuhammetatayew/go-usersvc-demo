@@ -2,6 +2,7 @@ package testhelpers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -40,14 +41,18 @@ func StartPostgresContainer(ctx context.Context) (*PostgresContainer, error) {
 
 	host, err := container.Host(ctx)
 	if err != nil {
-		container.Terminate(ctx)
-		return nil, fmt.Errorf("failed to get container host: %w", err)
+		return nil, errors.Join(
+			fmt.Errorf("failed to get container host: %w", err),
+			terminateAfterSetupError(ctx, container),
+		)
 	}
 
 	port, err := container.MappedPort(ctx, "5432")
 	if err != nil {
-		container.Terminate(ctx)
-		return nil, fmt.Errorf("failed to get container port: %w", err)
+		return nil, errors.Join(
+			fmt.Errorf("failed to get container port: %w", err),
+			terminateAfterSetupError(ctx, container),
+		)
 	}
 
 	dsn := fmt.Sprintf("postgres://postgres:123456@%s:%s/userdb?sslmode=disable",
@@ -55,14 +60,18 @@ func StartPostgresContainer(ctx context.Context) (*PostgresContainer, error) {
 
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
-		container.Terminate(ctx)
-		return nil, fmt.Errorf("failed to create pool: %w", err)
+		return nil, errors.Join(
+			fmt.Errorf("failed to create pool: %w", err),
+			terminateAfterSetupError(ctx, container),
+		)
 	}
 
 	if err := pool.Ping(ctx); err != nil {
 		pool.Close()
-		container.Terminate(ctx)
-		return nil, fmt.Errorf("failed to ping postgres: %w", err)
+		return nil, errors.Join(
+			fmt.Errorf("failed to ping postgres: %w", err),
+			terminateAfterSetupError(ctx, container),
+		)
 	}
 
 	return &PostgresContainer{
@@ -70,6 +79,13 @@ func StartPostgresContainer(ctx context.Context) (*PostgresContainer, error) {
 		pool:      pool,
 		DSN:       dsn,
 	}, nil
+}
+
+func terminateAfterSetupError(ctx context.Context, container testcontainers.Container) error {
+	if err := container.Terminate(ctx); err != nil {
+		return fmt.Errorf("terminate postgres container after setup failure: %w", err)
+	}
+	return nil
 }
 
 func (pc *PostgresContainer) GetPool() *pgxpool.Pool {

@@ -37,7 +37,7 @@ func NewClient() *Client {
 	}
 }
 
-func (c *Client) Send(ctx context.Context, payload map[string]any) error {
+func (c *Client) Send(ctx context.Context, payload map[string]any) (sendErr error) {
 	if c.serverKey == "" {
 		return fmt.Errorf("firebase server key is not configured")
 	}
@@ -64,7 +64,11 @@ func (c *Client) Send(ctx context.Context, payload map[string]any) error {
 	if err != nil {
 		return fmt.Errorf("send firebase request: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() {
+		if err := resp.Body.Close(); err != nil && sendErr == nil {
+			sendErr = fmt.Errorf("close firebase response body: %w", err)
+		}
+	}()
 
 	if resp.StatusCode >= 400 {
 		return fmt.Errorf("firebase request failed with status: %s", resp.Status)

@@ -15,7 +15,11 @@ func TestPostgresUserRepo_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to start postgres container: %v", err)
 	}
-	defer pgContainer.Terminate(ctx)
+	t.Cleanup(func() {
+		if err := pgContainer.Terminate(ctx); err != nil {
+			t.Errorf("terminate postgres container: %v", err)
+		}
+	})
 
 	createTableSQL := `
 	CREATE TABLE IF NOT EXISTS users (
@@ -153,7 +157,9 @@ func TestPostgresUserRepo_Integration(t *testing.T) {
 				Email:    "list" + string(rune(i)) + "@example.com",
 				Password: "hashed_password",
 			}
-			repo.Create(ctx, user)
+			if _, err := repo.Create(ctx, user); err != nil {
+				t.Fatalf("Failed to create list fixture: %v", err)
+			}
 		}
 
 		list, err := repo.List(ctx, domain.ListFilter{Page: 1, Limit: 10})
@@ -174,7 +180,11 @@ func TestPostgresUserRepo_DuplicateEmail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to start postgres container: %v", err)
 	}
-	defer pgContainer.Terminate(ctx)
+	t.Cleanup(func() {
+		if err := pgContainer.Terminate(ctx); err != nil {
+			t.Errorf("terminate postgres container: %v", err)
+		}
+	})
 
 	createTableSQL := `
 	CREATE TABLE IF NOT EXISTS users (
@@ -186,7 +196,9 @@ func TestPostgresUserRepo_DuplicateEmail(t *testing.T) {
 		updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 	);
 	`
-	pgContainer.RunMigrations(ctx, createTableSQL)
+	if err := pgContainer.RunMigrations(ctx, createTableSQL); err != nil {
+		t.Fatalf("Failed to run migrations: %v", err)
+	}
 
 	repo := NewUserRepo(pgContainer.GetPool())
 

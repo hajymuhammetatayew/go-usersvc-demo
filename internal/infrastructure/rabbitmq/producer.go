@@ -27,8 +27,7 @@ func NewProducer(url, exchange, queue string) (*Producer, error) {
 
 	channel, err := conn.Channel()
 	if err != nil {
-		conn.Close()
-		return nil, fmt.Errorf("open rabbitmq channel: %w", err)
+		return nil, closeAfterSetupError(conn, nil, "open channel", err)
 	}
 
 	if err := channel.ExchangeDeclare(
@@ -40,9 +39,7 @@ func NewProducer(url, exchange, queue string) (*Producer, error) {
 		false,
 		nil,
 	); err != nil {
-		channel.Close()
-		conn.Close()
-		return nil, fmt.Errorf("declare exchange: %w", err)
+		return nil, closeAfterSetupError(conn, channel, "declare exchange", err)
 	}
 
 	if _, err := channel.QueueDeclare(
@@ -53,15 +50,11 @@ func NewProducer(url, exchange, queue string) (*Producer, error) {
 		false,
 		nil,
 	); err != nil {
-		channel.Close()
-		conn.Close()
-		return nil, fmt.Errorf("declare queue: %w", err)
+		return nil, closeAfterSetupError(conn, channel, "declare queue", err)
 	}
 
 	if err := channel.QueueBind(queue, "user.created", exchange, false, nil); err != nil {
-		channel.Close()
-		conn.Close()
-		return nil, fmt.Errorf("bind queue: %w", err)
+		return nil, closeAfterSetupError(conn, channel, "bind queue", err)
 	}
 
 	return &Producer{conn: conn, channel: channel, queue: queue, exchange: exchange}, nil

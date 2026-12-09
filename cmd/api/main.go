@@ -35,7 +35,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("redis: %v", err)
 	}
-	defer redisClient.Close()
+	defer func() {
+		if err := redisClient.Close(); err != nil {
+			log.Printf("redis close failed: %v", err)
+		}
+	}()
 	log.Println("✅ Connected to Redis")
 
 	userRepo := postgres.NewUserRepo(db)
@@ -49,7 +53,11 @@ func main() {
 	if err != nil {
 		log.Printf("rabbitmq unavailable, continuing without notifications: %v", err)
 	} else {
-		defer rabbitProducer.Close()
+		defer func() {
+			if err := rabbitProducer.Close(); err != nil {
+				log.Printf("rabbitmq producer close failed: %v", err)
+			}
+		}()
 	}
 
 	rabbitConsumer, err := rabbitmq.NewConsumer(cfg.RabbitMQ.URL, cfg.RabbitMQ.Exchange, cfg.RabbitMQ.Queue)
@@ -61,7 +69,11 @@ func main() {
 				log.Printf("rabbitmq consumer stopped: %v", err)
 			}
 		}()
-		defer rabbitConsumer.Close()
+		defer func() {
+			if err := rabbitConsumer.Close(); err != nil {
+				log.Printf("rabbitmq consumer close failed: %v", err)
+			}
+		}()
 	}
 
 	notificationSvc := service.NewNotificationService(rabbitProducer)

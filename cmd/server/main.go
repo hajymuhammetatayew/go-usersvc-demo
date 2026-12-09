@@ -80,7 +80,11 @@ func main() {
 		log.Error("failed to connect to redis", "error", err)
 		os.Exit(1)
 	}
-	defer redisClient.Close()
+	defer func() {
+		if err := redisClient.Close(); err != nil {
+			log.Error("redis close failed", "error", err)
+		}
+	}()
 	log.Info("connected to redis")
 
 	userRepo := postgres.NewUserRepo(db)
@@ -94,7 +98,11 @@ func main() {
 	if err != nil {
 		log.Warn("rabbitmq unavailable, continuing without notifications", "error", err)
 	} else {
-		defer rabbitProducer.Close()
+		defer func() {
+			if err := rabbitProducer.Close(); err != nil {
+				log.Error("rabbitmq producer close failed", "error", err)
+			}
+		}()
 	}
 
 	notificationSvc := service.NewNotificationService(rabbitProducer)

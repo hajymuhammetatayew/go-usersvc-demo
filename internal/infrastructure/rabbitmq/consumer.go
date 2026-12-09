@@ -3,6 +3,7 @@ package rabbitmq
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"go-usersvc-demo/internal/infrastructure/firebase"
@@ -27,8 +28,7 @@ func NewConsumer(url, exchange, queue string) (*Consumer, error) {
 
 	channel, err := conn.Channel()
 	if err != nil {
-		conn.Close()
-		return nil, fmt.Errorf("open rabbitmq channel: %w", err)
+		return nil, closeAfterSetupError(conn, nil, "open channel", err)
 	}
 
 	if err := channel.ExchangeDeclare(
@@ -40,9 +40,7 @@ func NewConsumer(url, exchange, queue string) (*Consumer, error) {
 		false,
 		nil,
 	); err != nil {
-		channel.Close()
-		conn.Close()
-		return nil, fmt.Errorf("declare exchange: %w", err)
+		return nil, closeAfterSetupError(conn, channel, "declare exchange", err)
 	}
 
 	if _, err := channel.QueueDeclare(
@@ -53,24 +51,32 @@ func NewConsumer(url, exchange, queue string) (*Consumer, error) {
 		false,
 		nil,
 	); err != nil {
-		channel.Close()
-		conn.Close()
-		return nil, fmt.Errorf("declare queue: %w", err)
+		return nil, closeAfterSetupError(conn, channel, "declare queue", err)
 	}
 
 	if err := channel.QueueBind(queue, "user.created", exchange, false, nil); err != nil {
-		channel.Close()
-		conn.Close()
-		return nil, fmt.Errorf("bind queue: %w", err)
+		return nil, closeAfterSetupError(conn, channel, "bind queue", err)
 	}
 
 	if err := channel.Qos(1, 0, false); err != nil {
-		channel.Close()
-		conn.Close()
-		return nil, fmt.Errorf("set qos: %w", err)
+		return nil, closeAfterSetupError(conn, channel, "set qos", err)
 	}
 
 	return &Consumer{conn: conn, channel: channel, queue: queue, exchange: exchange, firebase: firebase.NewClient()}, nil
+}
+
+func closeAfterSetupError(conn *amqp.Connection, channel *amqp.Channel, operation string, cause error) error {
+	setupErr := fmt.Errorf("%s: %w", operation, cause)
+	var cleanupErr error
+	if channel != nil {
+		if err := channel.Close(); err != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("close rabbitmq channel: %w", err))
+		}
+	}
+	if err := conn.Close(); err != nil {
+		cleanupErr = errors.Join(cleanupErr, fmt.Errorf("close rabbitmq connection: %w", err))
+	}
+	return errors.Join(setupErr, cleanupErr)
 }
 
 func (c *Consumer) Start(ctx context.Context) error {

@@ -27,11 +27,11 @@ func New(isDev bool) *Logger {
 }
 
 func (l *Logger) WithContext(ctx context.Context) *Logger {
-	return &Logger{l.Logger.With(slog.Any("context", ctx))}
+	return &Logger{l.With(slog.Any("context", ctx))}
 }
 
 func (l *Logger) WithError(err error) *Logger {
-	return &Logger{l.Logger.With(slog.Any("error", err))}
+	return &Logger{l.With(slog.Any("error", err))}
 }
 
 func (l *Logger) WithFields(fields map[string]any) *Logger {
@@ -39,7 +39,7 @@ func (l *Logger) WithFields(fields map[string]any) *Logger {
 	for k, v := range fields {
 		args = append(args, slog.Any(k, v))
 	}
-	return &Logger{l.Logger.With(args...)}
+	return &Logger{l.With(args...)}
 }
 
 var globalLogger *Logger

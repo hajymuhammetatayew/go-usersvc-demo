@@ -11,6 +11,8 @@ import (
 	"github.com/google/uuid"
 )
 
+type requestIDContextKey struct{}
+
 func RequestIDMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		requestID := c.GetHeader("X-Request-ID")
@@ -21,7 +23,7 @@ func RequestIDMiddleware() gin.HandlerFunc {
 		c.Set("request_id", requestID)
 		c.Header("X-Request-ID", requestID)
 
-		ctx := context.WithValue(c.Request.Context(), "request_id", requestID)
+		ctx := context.WithValue(c.Request.Context(), requestIDContextKey{}, requestID)
 		c.Request = c.Request.WithContext(ctx)
 
 		c.Next()

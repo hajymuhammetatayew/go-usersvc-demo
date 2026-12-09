@@ -69,8 +69,13 @@ func TestUserService_GetUser_FromCache(t *testing.T) {
 		Password: "pass123",
 	}
 
-	createdUser, _ := userService.CreateUser(ctx, input)
-	mockCache.Set(ctx, createdUser)
+	createdUser, err := userService.CreateUser(ctx, input)
+	if err != nil {
+		t.Fatalf("Failed to create user: %v", err)
+	}
+	if err := mockCache.Set(ctx, createdUser); err != nil {
+		t.Fatalf("Failed to cache user: %v", err)
+	}
 
 	retrieved, err := userService.GetUserByID(ctx, createdUser.ID)
 	if err != nil {
@@ -95,7 +100,9 @@ func TestUserService_ListUsers_WithMocks(t *testing.T) {
 			Email:    "user" + string(rune(i)) + "@example.com",
 			Password: "pass123",
 		}
-		userService.CreateUser(ctx, input)
+		if _, err := userService.CreateUser(ctx, input); err != nil {
+			t.Fatalf("Failed to create list fixture: %v", err)
+		}
 	}
 
 	list, err := userService.ListUsers(ctx, domain.ListFilter{Page: 1, Limit: 10})
